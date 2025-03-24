@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker
 import sqlite3
 
 # Database URL (adjust the path to your SQLite database)
-SQLALCHEMY_DATABASE_URL = "sqlite:///D:/workspace/mvp_interview_ai/ai-interview-assistant/server/ai_interview.db"
+SQLALCHEMY_DATABASE_URL = "sqlite:///./ai_interview.db"
 
 # Create the SQLAlchemy engine
 engine = create_engine(
@@ -36,7 +36,7 @@ def execute_sql(sql_command: str):
     """
     try:
         # Connect to the database using sqlite3
-        conn = sqlite3.connect("D:/workspace/mvp_interview_ai/ai-interview-assistant/server/ai_interview.db")
+        conn = sqlite3.connect("ai_interview.db")
         cursor = conn.cursor()
         cursor.executescript(sql_command)
         conn.commit()

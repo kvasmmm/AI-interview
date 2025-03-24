@@ -1,8 +1,9 @@
 """Interview session management endpoints."""
-from typing import List, Optional
+print("Registering session reorder endpoint")
+from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Body
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
@@ -11,6 +12,7 @@ import whisper
 import tempfile
 import os
 from openai import OpenAI
+from typing import List
 
 from auth import get_current_active_user, get_api_key_user, get_current_user_any_auth
 from db import get_db  # Updated import to use db.py
@@ -114,7 +116,38 @@ async def create_session(
         "assistant_prompt": new_session.assistant_prompt,
         "position": new_session.position,
     }
-
+@router.put("/sessions/reorder", response_model=dict)
+async def reorder_sessions(
+    session_positions: List[Dict[str, Any]] = Body(...),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """Update the positions of interview sessions."""
+    try:
+        for position_data in session_positions:
+            session_id = position_data.get("id")
+            new_position = position_data.get("position")
+            
+            if not session_id or new_position is None:
+                continue
+                
+            session = db.query(InterviewSession).filter(
+                InterviewSession.id == session_id,
+                InterviewSession.user_id == current_user.id
+            ).first()
+            
+            if session:
+                session.position = new_position
+                
+        db.commit()
+        return {"message": "Session positions updated successfully"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update session positions: {str(e)}"
+        )
+    
 @router.get("/sessions", response_model=List[SessionResponse])
 async def list_sessions(
     current_user: User = Depends(get_current_active_user),
@@ -235,26 +268,8 @@ async def delete_session(
     
     return {"message": "Session deleted successfully"}
 
-@router.put("/sessions/reorder")
-async def reorder_sessions(
-    session_positions: List[dict],  # List of {id: str, position: int}
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
-):
-    """Update the positions of interview sessions."""
-    for session_data in session_positions:
-        session_id = session_data.get("id")
-        new_position = session_data.get("position")
-        session = db.query(InterviewSession).filter(
-            InterviewSession.id == session_id,
-            InterviewSession.user_id == current_user.id
-        ).first()
-        if session:
-            session.position = new_position
-            session.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    return {"message": "Session positions updated successfully"}
 
+    
 @router.post("/sessions/{session_id}/messages", response_model=MessageResponse)
 async def add_message(
     session_id: str,
@@ -551,3 +566,4 @@ async def generate_response(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate response: {str(e)}",
         )
+    

@@ -101,7 +101,14 @@ async def login_for_access_token(
 @router.get("/me", response_model=UserResponse)
 async def read_users_me(current_user: User = Depends(get_current_active_user)):
     """Get the current authenticated user."""
-    return current_user
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        is_active=current_user.is_active,
+        is_admin=current_user.is_admin,
+        created_at=current_user.created_at
+    )
 
 @router.post("/api-keys")
 async def create_user_api_key(days_valid: Optional[int] = 30, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
