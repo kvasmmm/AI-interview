@@ -28,6 +28,9 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
                 detail="Email already registered",
             )
         
+        # Use current time for all timestamps
+        now = datetime.utcnow()
+        
         # Create new user
         hashed_password = get_password_hash(user_data.password)
         new_user = User(
@@ -35,6 +38,8 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
             hashed_password=hashed_password,
             full_name=user_data.full_name,
             is_admin=False,
+            is_active=True,
+            created_at=now
         )
         
         db.add(new_user)
@@ -44,16 +49,20 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
         # Create default user profile
         profile = UserProfile(
             user_id=new_user.id,
-            system_prompt="You are an AI interview assistant. Answer questions naturally, including occasional filler words and pauses to sound more human-like."
+            system_prompt="You are an AI interview assistant. Answer questions naturally, including occasional filler words and pauses to sound more human-like.",
+            created_at=now,
+            updated_at=now
         )
         db.add(profile)
         
-        # Create free subscription
+        # Create free subscription with 1 year expiry
         subscription = Subscription(
             user_id=new_user.id,
             plan="free",
             status="active",
             monthly_quota=10,
+            created_at=now,
+            expires_at=now + timedelta(days=365)
         )
         db.add(subscription)
         

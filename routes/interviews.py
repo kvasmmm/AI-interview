@@ -96,12 +96,17 @@ async def create_session(
         InterviewSession.user_id == current_user.id
     ).scalar() or 0
 
+    # Get current timestamp for both created_at and updated_at
+    now = datetime.now(timezone.utc)
+
     new_session = InterviewSession(
         id=str(uuid.uuid4()),
         user_id=current_user.id,
         title=session_data.title,
         assistant_prompt=session_data.assistant_prompt,
-        position=max_position + 1  # Set position as the next available
+        position=max_position + 1,  # Set position as the next available
+        created_at=now,             # Add this line
+        updated_at=now              # Ensure updated_at is also set
     )
     db.add(new_session)
     db.commit()
@@ -116,6 +121,7 @@ async def create_session(
         "assistant_prompt": new_session.assistant_prompt,
         "position": new_session.position,
     }
+
 @router.put("/sessions/reorder", response_model=dict)
 async def reorder_sessions(
     session_positions: List[Dict[str, Any]] = Body(...),
@@ -293,16 +299,20 @@ async def add_message(
             detail="Session not found",
         )
     
+    # Get current timestamp
+    now = datetime.now(timezone.utc)
+    
     new_message = Message(
         id=str(uuid.uuid4()),
         session_id=session_id,
         role=message_data.role,
-        content=message_data.content
+        content=message_data.content,
+        created_at=now  # Add created_at timestamp
     )
     
     try:
         db.add(new_message)
-        session.updated_at = datetime.now(timezone.utc)
+        session.updated_at = now  # Use same timestamp for session update
         db.commit()
         db.refresh(new_message)
         logger.info(f"Message added successfully: {new_message.id}")
@@ -320,7 +330,6 @@ async def add_message(
         "content": new_message.content,
         "created_at": new_message.created_at.isoformat() if new_message.created_at else None,
     }
-
 @router.get("/sessions/{session_id}/messages", response_model=List[MessageResponse])
 async def list_messages(
     session_id: str,
@@ -372,6 +381,9 @@ async def transcribe_audio(
             detail="Invalid authentication",
         )
     
+    # Get current timestamp
+    now = datetime.now(timezone.utc)
+    
     subscription = db.query(Subscription).filter(
         Subscription.user_id == user.id,
         Subscription.status == "active"
@@ -382,12 +394,12 @@ async def transcribe_audio(
             user_id=user.id,
             plan="free",
             status="active",
-            monthly_quota=10
+            monthly_quota=10,
+            created_at=now
         )
         db.add(subscription)
         db.commit()
     
-    now = datetime.now(timezone.utc)
     start_of_month = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
     
     usage_count = db.query(UsageLog).filter(
@@ -414,7 +426,8 @@ async def transcribe_audio(
             user_id=user.id,
             endpoint="transcribe",
             request_path="/interviews/transcribe",
-            request_method="POST"
+            request_method="POST",
+            created_at=now
         )
         db.add(usage_log)
         db.commit()
@@ -424,7 +437,6 @@ async def transcribe_audio(
     finally:
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
-
 @router.post("/generate", response_model=GenerationResponse)
 async def generate_response(
     request: GenerationRequest,
@@ -444,6 +456,9 @@ async def generate_response(
             detail="Invalid authentication",
         )
     
+    # Get current timestamp
+    now = datetime.now(timezone.utc)
+    
     subscription = db.query(Subscription).filter(
         Subscription.user_id == user.id,
         Subscription.status == "active"
@@ -454,12 +469,12 @@ async def generate_response(
             user_id=user.id,
             plan="free",
             status="active",
-            monthly_quota=10
+            monthly_quota=10,
+            created_at=now
         )
         db.add(subscription)
         db.commit()
     
-    now = datetime.now(timezone.utc)
     start_of_month = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
     
     usage_count = db.query(UsageLog).filter(
@@ -491,7 +506,9 @@ async def generate_response(
         if not profile:
             profile = UserProfile(
                 user_id=user.id,
-                system_prompt="You are an AI interview assistant. Answer questions naturally, including occasional filler words and pauses to sound more human-like."
+                system_prompt="You are an AI interview assistant. Answer questions naturally, including occasional filler words and pauses to sound more human-like.",
+                created_at=now,
+                updated_at=now
             )
             db.add(profile)
             db.commit()
@@ -521,6 +538,7 @@ async def generate_response(
             max_tokens=300,
         )
         
+        # Safely get the reply from the response
         reply = response.choices[0].message.content
         tokens_used = response.usage.total_tokens
         
@@ -529,7 +547,8 @@ async def generate_response(
             endpoint="generate",
             tokens_used=tokens_used,
             request_path="/interviews/generate",
-            request_method="POST"
+            request_method="POST",
+            created_at=now
         )
         db.add(usage_log)
         
@@ -544,7 +563,8 @@ async def generate_response(
                     id=str(uuid.uuid4()),
                     session_id=request.session_id,
                     role="user",
-                    content=request.text
+                    content=request.text,
+                    created_at=now
                 )
                 db.add(user_message)
                 
@@ -552,18 +572,20 @@ async def generate_response(
                     id=str(uuid.uuid4()),
                     session_id=request.session_id,
                     role="assistant",
-                    content=reply
+                    content=reply,
+                    created_at=now
                 )
                 db.add(assistant_message)
                 
-                session.updated_at = datetime.now(timezone.utc)
+                session.updated_at = now
+        
         db.commit()
         
         return {"response": reply, "tokens_used": tokens_used}
     
     except Exception as e:
+        db.rollback()  # Roll back any partial changes
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate response: {str(e)}",
         )
-    
