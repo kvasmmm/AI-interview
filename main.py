@@ -12,7 +12,10 @@ import whisper
 from sqlalchemy.orm import Session
 
 from database import get_db, init_db
-from routes import users, profiles, interviews
+# Add this import with the other route imports
+from routes import users, profiles, interviews, demo_requests
+
+
 from models import User
 
 # Configure logging
@@ -91,9 +94,10 @@ app = FastAPI(
 )
 
 # Configure CORS
+# Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3000", "http://localhost:5500", "http://127.0.0.1:5500", "https://arianawaltz.live"],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
@@ -166,7 +170,7 @@ async def rate_limit(request: Request, call_next):
 app.include_router(users.router)
 app.include_router(profiles.router)
 app.include_router(interviews.router)
-
+app.include_router(demo_requests.router)
 # Root endpoint
 @app.get("/")
 async def root():

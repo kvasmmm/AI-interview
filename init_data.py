@@ -77,7 +77,7 @@ def create_demo_user(db_session):
     
     return demo
 
-def create_subscription(db_session, user, plan="free", monthly_quota=10):
+def create_subscription(db_session, user, plan="free", monthly_quota=25):
     """Create a subscription for the user."""
     # Check if subscription already exists
     sub = db_session.query(Subscription).filter(

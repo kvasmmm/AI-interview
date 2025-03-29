@@ -26,7 +26,20 @@ class User(Base):
 
     def __repr__(self):
         return f"<User(id={self.id}, email={self.email}, is_admin={self.is_admin})>"
+# Add this class to models.py
+class DemoRequest(Base):
+    __tablename__ = "demo_requests"
+    
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name = Column(String, nullable=False)
+    email = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    processed = Column(Boolean, default=False, nullable=False)
 
+    def __repr__(self):
+        return f"<DemoRequest(id={self.id}, email={self.email}, processed={self.processed})>"
+    
+    
 class APIKey(Base):
     __tablename__ = "api_keys"
     
