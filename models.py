@@ -39,7 +39,7 @@ class DemoRequest(Base):
     def __repr__(self):
         return f"<DemoRequest(id={self.id}, email={self.email}, processed={self.processed})>"
     
-    
+        
 class APIKey(Base):
     __tablename__ = "api_keys"
     
