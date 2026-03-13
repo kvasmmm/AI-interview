@@ -20,7 +20,9 @@ logger = logging.getLogger("init-data")
 def create_admin_user(db_session):
     """Create an admin user if it doesn't exist."""
     admin_email = os.getenv("ADMIN_EMAIL", "admin@example.com")
-    admin_password = os.getenv("ADMIN_PASSWORD", "adminpassword")
+    admin_password = os.getenv("ADMIN_PASSWORD")
+    if not admin_password:
+        raise RuntimeError("ADMIN_PASSWORD environment variable is not set")
     
     # Check if admin already exists
     admin = db_session.query(User).filter(User.email == admin_email).first()
@@ -49,8 +51,10 @@ def create_admin_user(db_session):
 
 def create_demo_user(db_session):
     """Create a demo user if it doesn't exist."""
-    demo_email = "demo@example.com"
-    demo_password = "demopassword"
+    demo_email = os.getenv("DEMO_EMAIL", "demo@example.com")
+    demo_password = os.getenv("DEMO_PASSWORD")
+    if not demo_password:
+        raise RuntimeError("DEMO_PASSWORD environment variable is not set")
     
     # Check if demo user already exists
     demo = db_session.query(User).filter(User.email == demo_email).first()
